@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Для тебя</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #000000;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 24px 12px 16px;
+      overflow: hidden;
+    }
+    .title {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 22px;
+      font-weight: 400;
+      color: #e8e8ec;
+      letter-spacing: 0.03em;
+    }
+    canvas {
+      width: 100%;
+      max-width: 440px;
+      height: 440px;
+      display: block;
+    }
+    .code-card {
+      width: 100%;
+      max-width: 420px;
+      background: #0d0d10;
+      border: 1px solid #222228;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-size: 11px;
+      line-height: 1.55;
+      color: #c8cbd4;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #1c1c22;
+      color: #9aa0ae;
+      font-size: 12px;
+    }
+    .dots { display: flex; gap: 6px; align-items: center; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .line { display: flex; gap: 10px; white-space: pre; }
+    .ln { color: #434752; width: 16px; text-align: right; user-select: none; }
+    .dim { opacity: 0.35; }
+    .kw { color: #e06c75; }
+    .fn { color: #e5c07b; }
+    .num { color: #d19a66; }
+  </style>
+</head>
+<body>
+  <div class="title">для тебя:</div>
+  <canvas id="c"></canvas>
+
+  <div class="code-card">
+    <div class="header">
+      <div class="dots">
+        <span class="dot" style="background:#ff5f56"></span>
+        <span class="dot" style="background:#ffbd2e"></span>
+        <span class="dot" style="background:#27c93f"></span>
+        <span style="margin-left:8px">bloom.py — main()</span>
+      </div>
+      <span style="color:#6b707d">×</span>
+    </div>
+    <div class="line dim"><span class="ln">14</span><span><span class="kw">def</span> <span class="fn">shade</span>(normal, light=(-<span class="num">0.45</span>, -<span class="num">0.70</span>, <span class="num">0.55</span>)):</span></div>
+    <div class="line"><span class="ln">15</span><span>    diffuse = max(<span class="num">0.0</span>, dot(normal, light))</span></div>
+    <div class="line"><span class="lr">16</span><span>    rim = (<span class="num">1</span> - abs(normal.y)) ** <span class="num">2</span> * <span class="num">0.35</span></span></div>
+    <div class="line"><span class="ln">17</span><span>    <span class="kw">return</span> <span class="num">0.10</span> + <span class="num">0.78</span> * diffuse + rim</span></div>
+    <div class="line dim"><span class="ln">18</span><span></span></div>
+    <div class="line dim"><span class="ln">19</span><span><span class="kw">def</span> <span class="fn">render</span>(screen, t):</span></div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); }
+
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    const phrase = 'я•тебя•люблю•';
+
+    const cols = 46;
+    const rows = 36;
+    const charW = 8.4;
+    const charH = 10.6;
+
+    // Состояние букв для эффекта мерцания
+    const cells = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        cells.push({
+          visibility: 1,
+          phase: Math.random() * Math.PI * 2,
+          speed: 0.4 + Math.random() * 1.4,
+          offTimer: 0
+        });
+      }
+    }
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = canvas.clientWidth || 380;
+      const h = canvas.clientHeight || 440;
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Параметры вращения и формы
+    let rotation = 0;
+    const ROT_SPEED = 0.015; // скорость вращения цветка
+
+    // Более пышная форма бутона с многослойными лепестками
+    function flowerShade(x, y, t) {
+      // Поворачиваем координаты клетки вместе с цветком
+      const cosA = Math.cos(rotation);
+      const sinA = Math.sin(rotation);
+      const xr = x * cosA - y * sinA;
+      const yr = x * sinA + y * cosA;
+
+      const r = Math.hypot(xr, yr);
+      if (r > 1.05) return null;
+
+      const angle = Math.atan2(yr, xr);
+      const spin = t * 0.18;
+
+      // Многослойные лепестки: больше гармоник для пышности
+      const petals1 = Math.sin(angle * 5 + r * 7.5 - spin) * 0.5 + 0.5;
+      const petals2 = Math.sin(angle * 3 - r * 9.0 + spin * 0.7) * 0.5 + 0.5;
+      const petals3 = Math.cos(angle * 7 + r * 4.5 + spin * 0.3) * 0.5 + 0.5;
+      const petals4 = Math.sin(angle * 9 - r * 6.0 - spin * 0.5) * 0.5 + 0.5;
+      const petals5 = Math.cos(angle * 4 + r * 5.5 + spin * 0.4) * 0.5 + 0.5;
+
+      // Внешний волнистый край бутона
+      const edgeLimit = 0.92 + 0.12 * Math.sin(angle * 5 + 0.4) + 0.06 * Math.cos(angle * 9);
+      if (r > edgeLimit) return null;
+
+      // Высота рельефа лепестков
+      const ring = Math.pow(Math.sin(r * 14.0 - petals1 * 2.1 + 0.6), 2);
+      const cup = Math.sqrt(Math.max(0, 1 - (r / edgeLimit) * (r / edgeLimit)));
+
+      // Более контрастное освещение и тени между слоями
+      let shade = 0.10 + 0.50 * ring * (0.35 + 0.65 * petals2) 
+                  + 0.28 * petals3 * (1 - r) 
+                  + 0.18 * petals4 * cup 
+                  + 0.12 * petals5 * (1 - r * r);
+
+      // Мягкий свет сверху-спереди
+      const light = (-xr * 0.45 - yr * 0.6 + cup * 0.7);
+      shade += Math.max(0, light) * 0.45;
+
+      const isEdge = r > edgeLimit * 0.78 || ring > 0.70;
+      return { shade: Math.min(1, Math.max(0.07, shade)), isEdge, r };
+    }
+
+    let t = 0;
+    function draw() {
+      const w = canvas.clientWidth || 380;
+      const h = canvas.clientHeight || 440;
+      ctx.clearRect(0, 0, w, h);
+
+      const cx = w / 2;
+      const cy = h / 2 + 4;
+      const startX = cx - (cols * charW) / 2;
+      const startY = cy - (rows * charH) / 2;
+
+      ctx.font = 'bold 9.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Медленное вращение всего цветка
+      rotation += ROT_SPEED;
+
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = cells[idx];
+          const nx = ((c / (cols - 1)) * 2 - 1) * 1.08;
+          const ny = ((r / (rows - 1)) * 2 - 1) * 1.08;
+
+          const f = flowerShade(nx, ny, t);
+          if (f) {
+            if (cell.offTimer > 0) {
+              cell.offTimer--;
+              cell.visibility = Math.max(0, cell.visibility - 0.14);
+            } else {
+              if (Math.random() < 0.0032) {
+                cell.offTimer = 18 + Math.floor(Math.random() * 45);
+            }
+              cell.visibility = Math.min(1, cell.visibility + 0.05);
+            }
+
+            if (cell.visibility > 0.08) {
+              const s = f.shade * cell.visibility;
+              const px = startX + c * charW + charW / 2;
+              const py = startY + r * charH + charH / 2;
+              const ch = phrase[idx % phrase.length];
+
+              if (f.isEdge && s > 0.35) {
+                ctx.shadowColor = 'rgba(255, 55, 130, 0.9)';
+                ctx.shadowBlur = 9;
+                ctx.fillStyle = `rgba(255, ${Math.round(90 + s * 100)}, ${Math.round(150 + s * 90)}, ${Math.min(1, s * 1.2)})`;
+              } else if (s > 0.65) {
+                ctx.shadowColor = 'rgba(255, 140, 190, 0.7)';
+                ctx.shadowBlur = 5;
+                ctx.fillStyle = `rgba(255, ${Math.round(190 + s * 65)}, ${Math.round(215 + s * 45)}, ${s})`;
+              } else {
+                ctx.shadowBlur = 0;
+                ctx.fillStyle = `rgba(${Math.round(160 + s * 95)}, ${Math.round(35 + s * 90)}, ${Math.round(70 + s * 100)}, ${s * 0.92})`;
+              }
+
+              ctx.fillText(ch, px, py);
+            }
+          }
+          idx++;
+        }
+      }
+
+      ctx.shadowBlur = 0;
+      t += 0.025;
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
